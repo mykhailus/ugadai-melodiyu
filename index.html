@@ -12,12 +12,12 @@ input,select{font:inherit;font-size:20px;padding:13px;border-radius:12px;border:
 #pl{display:flex;gap:6px;margin-bottom:12px}.p{background:#1d2158;border-radius:12px;padding:8px;border-top:6px solid;flex:1;min-width:0;text-align:center;font-size:14px;overflow:hidden}.p.bz{outline:4px solid #ffd23f}.p b{font-size:24px;display:block}.p button{padding:7px 0;font-size:12px;width:47%;margin-top:4px}
 #inv{background:#1d2158;border-radius:14px;padding:14px;margin-bottom:12px;text-align:center;display:grid;gap:10px;justify-items:center}#qr img{background:#fff;padding:8px;border-radius:8px;width:170px;image-rendering:pixelated;display:block}
 .row{margin-bottom:9px}.row div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}.row button{font-size:20px;color:#ffd23f;padding:11px 0}
-.box{background:#1d2158;border-radius:18px;padding:18px 14px;text-align:center;display:grid;gap:14px}.big{font-size:26px;font-weight:800;line-height:1.2}.box button{font-size:20px;padding:17px 10px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hint{font-size:15px;line-height:1.45}#er{color:#ff8fa3;text-align:center}
+.box{background:#1d2158;border-radius:18px;padding:18px 14px;text-align:center;display:grid;gap:14px}.big{font-size:26px;font-weight:800;line-height:1.2}.box button{font-size:20px;padding:17px 10px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hint{font-size:15px;line-height:1.45}#fr{display:flex;justify-content:space-between;width:100%;margin-bottom:12px;font-size:17px;background:#1d2158}#fr i{font-style:normal;color:#a9afe6}#fr.on i{color:#3ddc97}#er{color:#ff8fa3;text-align:center}
 </style>
 <div class="st" id="start"><h1>Угадай мелодию</h1><button class="y" id="iHost">Я ведущая</button><p class="muted">или введите код игры</p><input id="code" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="КОД"><button id="iPlay">Я играю</button></div>
 <div class="st" id="join" hidden><h1>Угадай мелодию</h1><input id="n" maxlength="14" placeholder="Как тебя зовут?" autocomplete="off"><button class="y" id="go">Играть</button><p class="muted" id="js"></p></div>
 <div id="game" hidden><div class="muted" id="rd"></div><div id="msg"></div><button id="b">ЗНАЮ!</button><div id="sc"></div></div>
-<div id="host" hidden><div id="rs"></div><div id="pl"></div><div id="inv"><div id="qr"></div><div>Код игры: <b id="cd" style="color:#ffd23f;font-size:26px"></b></div><button id="sh">Отправить ссылку</button></div><p id="er"></p><div id="m"></div><p style="text-align:center;margin-top:22px"><button id="ng" style="font-size:14px">Новая игра</button></p></div>
+<div id="host" hidden><div id="rs"></div><div id="pl"></div><div id="inv"><div id="qr"></div><div>Код игры: <b id="cd" style="color:#ffd23f;font-size:26px"></b></div><button id="sh">Отправить ссылку</button></div><button id="fr" onclick="A('foreign')"><span>Иностранные песни</span><i></i></button><p id="er"></p><div id="m"></div><p style="text-align:center;margin-top:22px"><button id="ng" style="font-size:14px">Новая игра</button></p></div>
 <audio id="a" preload="auto" playsinline></audio>
 <script src="mqtt.min.js"></script><script src="qr.js"></script>
 <script>
@@ -76,13 +76,23 @@ async function warm(){if(warming||!S)return;warming=true;try{for(let pass=0;pass
     for(const[o,k]of slots)if(gone.has(o[k].dz)){const x=order(SONGS.filter(s=>s.cat===o[k].cat&&!ing.has(key(s))&&!gone.has(s.dz)))[0]||order(SONGS.filter(s=>s.url&&!ing.has(key(s))))[0];if(x){o[k]=x;ing.add(key(x))}}}
   const need=slots.map(([o,k])=>o[k]).filter(s=>s.dz&&!gone.has(s.dz)&&!(PU[s.dz]?.exp-Date.now()>420000));if(!need.length)break;
   for(let i=0;i<need.length;i+=20){await Promise.all(need.slice(i,i+20).map(resolve));if(i+20<need.length)await new Promise(r=>setTimeout(r,2200))}}}finally{warming=false}}
-function fresh(room,pl=[]){const board=[],left=[];for(const c of[...new Set(SONGS.map(s=>s.cat))]){const l=order(SONGS.filter(s=>s.cat===c));board.push({cat:c,cells:l.slice(0,4).map((song,i)=>({song,price:(i+1)*100,used:false}))});left.push(l.slice(4))}
+// иностранные песни: по умолчанию выключены
+let FOR=ls.get('gfor')==='1';const isF=c=>/^Зарубежные/.test(c),cats=()=>[...new Set(SONGS.map(s=>s.cat))].filter(c=>FOR||!isF(c));
+const row=(c,l)=>({cat:c,cells:l.slice(0,4).map((song,i)=>({song,price:(i+1)*100,used:false}))});
+function setForeign(v){FOR=v;ls.set('gfor',v?'1':'0');
+  if(!S.k){S={...fresh(S.room,S.players),players:S.players,round:S.round};return}
+  // игра уже идёт: очки и сыгранное остаются
+  S.for=v;const ing=()=>new Set([...S.board.flatMap(b=>b.cells.map(c=>key(c.song))),...S.r2.map(key),...S.r3.map(key),...S.r4.map(key)]);
+  if(v){for(const c of cats())if(!S.board.some(b=>b.cat===c)){const g=ing();S.board.push(row(c,order(SONGS.filter(s=>s.cat===c&&!g.has(key(s))))))}}
+  else{S.board=S.board.filter(b=>!isF(b.cat));for(const[l,from]of[[S.r2,S.i2],[S.r3,S.i3],[S.r4,0]])for(let i=from;i<l.length;i++)if(isF(l[i].cat)){const g=ing();l[i]=order(SONGS.filter(s=>!isF(s.cat)&&!g.has(key(s))&&!gone.has(s.dz)))[0]}}}
+function fresh(room,pl=[]){const board=[],left=[];for(const c of cats()){const l=order(SONGS.filter(s=>s.cat===c));board.push(row(c,l));left.push(l.slice(4))}
   // остальные раунды берут из категорий, где больше всего неигранных песен
   const r=[],n=l=>l.filter(s=>!used[key(s)]).length;for(let i=0;i<20;i++){const m=Math.max(...left.map(n)),o=shuffle(left.filter(l=>l.length&&n(l)===m))[0]||left.find(l=>l.length);r.push(o.shift())}
-  const q=shuffle(r);return{room,lib:SONGS.length,round:1,phase:'idle',k:0,board,r2:q.slice(0,8),r3:q.slice(8,13),r4:q.slice(13,20),i2:0,i3:0,players:pl.map(p=>({...p,score:0})),cur:null,buzz:null,locked:[],elapsed:0,since:0,win:null,bid:null,sup:null}}
+  const q=shuffle(r);return{room,for:FOR,lib:SONGS.length,round:1,phase:'idle',k:0,board,r2:q.slice(0,8),r3:q.slice(8,13),r4:q.slice(13,20),i2:0,i3:0,players:pl.map(p=>({...p,score:0})),cur:null,buzz:null,locked:[],elapsed:0,since:0,win:null,bid:null,sup:null}}
 function host(){
   try{S=JSON.parse(ls.get('ghost'))}catch{}if(!S?.room)S=fresh(rnd(6));else if(S.lib!==SONGS.length&&!S.k)S=fresh(S.room,S.players);
   if(S.phase!=='idle'){S.phase=S.cur&&S.round<4?'reveal':'idle';if(S.phase==='idle')S.cur=null;S.buzz=null;S.sup=null;S.since=0}
+  if(!!S.for!==FOR||S.for===undefined)setForeign(FOR);
   history.replaceState(0,'','#host');$('start').hidden=true;$('host').hidden=false;const inv=()=>location.href.split('#')[0]+'#'+S.room;
   const q=qrcode(0,'M');q.addData(inv());q.make();$('qr').innerHTML=q.createImgTag(6,0);$('cd').textContent=S.room;
   $('sh').onclick=async()=>{try{await navigator.share({title:'Угадай мелодию',url:inv()})}catch(e){if(e.name!=='AbortError')prompt('Ссылка для игроков',inv())}};
@@ -112,6 +122,7 @@ function host(){
     super(id){if(S.phase!=='idle'||!pl(id))return;S.phase='super';S.sup={id,ok:0,done:[],queue:S.r4.map((_,i)=>i),end:Date.now()+60000};supNext()},
     yes(){if(S.phase!=='super')return;S.sup.done.push(S.sup.queue.shift());S.sup.ok++;const p=pl(S.sup.id);if(p)p.score+=200;supNext()},
     pass(){if(S.phase!=='super')return;S.sup.queue.push(S.sup.queue.shift());supNext()},
+    foreign(){if(S.phase==='idle'){setForeign(!FOR);warm()}},
     score(id,d){const p=pl(id);if(p)p.score+=d},kick(id){if(S.phase==='idle'&&confirm('Убрать игрока?')){S.players=S.players.filter(p=>p.id!==id);seen[id]=0}}
   };
   A=(n,...x)=>{act[n](...x);ch()};
@@ -140,7 +151,7 @@ function host(){
     const top=Math.max(...S.players.map(p=>p.score));return `<div class="box"><div class="hint">Лидер один угадывает 7 песен за 60 секунд, по 200 очков за каждую.</div>${S.players.map((p,i)=>B('Играет '+esc(p.name),p.score===top?'y':'',`A('super',S.players[${i}].id)`)).join('')}</div>`}
   function draw(){$('rs').innerHTML=[1,2,3,4].map(n=>`<button class="${n===S.round?'on':''}" ${S.phase!=='idle'?'disabled':''} onclick="A('round',${n})">${R[n]}</button>`).join('');const idle=S.phase==='idle';
     $('pl').innerHTML=S.players.map((p,i)=>`<div class="p ${p.id===S.buzz?'bz':''}" style="border-color:${p.color}"><span ${idle?`onclick="A('kick',S.players[${i}].id)"`:''}>${esc(p.name)}</span><b>${p.score}</b><span class="muted">${S.locked.includes(p.id)?'ошибка':on(p)?'на связи':'нет связи'}</span>${idle?`<div><button onclick="A('score',S.players[${i}].id,-100)">−100</button> <button onclick="A('score',S.players[${i}].id,100)">+100</button></div>`:''}</div>`).join('');
-    $('inv').hidden=!idle||S.players.length>=3&&S.players.every(on);const h=main();if(h!==html){html=h;$('m').innerHTML=h}}
+    $('fr').hidden=!idle;$('fr').className=FOR?'on':'';$('fr').querySelector('i').textContent=FOR?'ВКЛ':'ВЫКЛ';$('inv').hidden=!idle||S.players.length>=3&&S.players.every(on);const h=main();if(h!==html){html=h;$('m').innerHTML=h}}
   ch();
 }
 $('iHost').onclick=()=>{awake();host()};$('iPlay').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(/^[A-Z0-9]{6}$/.test(c))player(c);else $('code').focus()};
